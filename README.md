@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# The State of Compute
 
-## Getting Started
+A self-hosted personal blog with a custom admin CMS. Written by humans.
 
-First, run the development server:
+Next.js App Router · Tiptap editor · Prisma (SQLite) · NextAuth (Google OAuth) · Tailwind v4.
+
+## Getting started
 
 ```bash
+npm install
+npx prisma migrate dev
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The site runs at http://localhost:3000; the CMS lives at `/admin` (sign in with Google, or use
+`DEV_BYPASS_KEY` locally).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env.local` and fill it in before the first run.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Documentation
 
-## Learn More
+- **`CODEBASE.md`** — start here. Directory map, design system tokens, conventions, common recipes.
+- **`AGENTS.md`** — notes for AI assistants working in this repo.
+- **`docs/ai-ollama.md`** — the Ollama AI suggestion feature (tags, SEO, web search).
+- **`site.config.ts`** — single source of truth for site identity and integration settings.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Command | Does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run db:migrate` | Apply Prisma migrations |
+| `npm run db:studio` | Browse the database |
+| `npm run seed` | Insert sample placeholder posts — **local only, never in production** |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deployment
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Self-hosted behind Nginx, run under PM2 — see `ecosystem.config.js` and `nginx.conf`.
+SQLite stays a file on disk, so back up `DATABASE_URL`'s target and `public/uploads/`
+together.

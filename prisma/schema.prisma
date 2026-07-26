@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Post {
+  id              String     @id @default(cuid())
+  title           String
+  slug            String     @unique
+  excerpt         String?
+  content         String     // Tiptap JSON as string
+  contentHtml     String?    // Pre-rendered HTML cache, updated on every save
+  status          PostStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  publishedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  sortOrder       Int        @default(0)
+  category        String     @default("Technology")
+  metaTitle       String?
+  metaDescription String?
+  ogImage         String?    // URL to 1200x630 OG variant
+  tags            TagsOnPosts[]
+  pageViews       PageView[]
+}
+
+model Tag {
+  id    String        @id @default(cuid())
+  name  String        @unique
+  posts TagsOnPosts[]
+}
+
+model TagsOnPosts {
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId String
+  tag    Tag    @relation(fields: [tagId], references: [id])
+  tagId  String
+
+  @@id([postId, tagId])
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  slug      String
+  referrer  String?
+  userAgent String?
+  viewedAt  DateTime @default(now())
+  post      Post?    @relation(fields: [slug], references: [slug])
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+}
