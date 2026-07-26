@@ -1,6 +1,6 @@
 import type { Post } from "@/generated/prisma/client";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://yourdomain.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://thestateofcompute.com";
 const SITE_TITLE = "The State of Compute";
 const SITE_DESCRIPTION = "Written by humans. Technology, culture, philosophy, and adjacent.";
 

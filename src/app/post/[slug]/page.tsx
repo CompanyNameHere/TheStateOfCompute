@@ -12,7 +12,7 @@ import { Arrow } from "@/components/ui/Icons";
 import { getCategoryByName } from "@/lib/categories";
 import { formatDate, readingTime } from "@/lib/format";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://yourdomain.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://thestateofcompute.com";
 
 type PageParams = { params: Promise<{ slug: string }> };
 

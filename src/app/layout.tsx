@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s — The State of Compute",
   },
   description: "Written by humans. Technology, culture, philosophy, and adjacent.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://yourdomain.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://thestateofcompute.com"),
   openGraph: {
     siteName: "The State of Compute",
     type: "website",
