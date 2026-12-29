@@ -1,0 +1,35 @@
+# Never send secrets or local state into the build context.
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+
+node_modules
+.next
+.git
+.gitignore
+logs
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Local/editor cruft
+.DS_Store
+*.tsbuildinfo
+.vscode
+.idea
+.claude
+
+# Docs and deploy assets aren't needed to build the app
+docs
+deploy
+*.md
+!CODEBASE.md
+nginx.conf
+ecosystem.config.js
+Dockerfile
+docker-compose.yml
+.dockerignore

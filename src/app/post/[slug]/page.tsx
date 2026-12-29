@@ -16,17 +16,15 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://thestateofcompute.
 
 type PageParams = { params: Promise<{ slug: string }> };
 
-export async function generateStaticParams() {
-  const posts = await prisma.post.findMany({
-    where: { status: "PUBLISHED" },
-    select: { slug: true },
-  });
-  return posts.map((p) => ({ slug: p.slug }));
-}
+// Published content is editable at runtime. Rendering on demand prevents a
+// build-time snapshot from hiding later edits or newly published posts.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   const { slug } = await params;
-  const post = await prisma.post.findUnique({ where: { slug } });
+  const post = await prisma.post.findFirst({
+    where: { slug, status: "PUBLISHED" },
+  });
   if (!post) return {};
 
   const title = post.metaTitle || post.title;
@@ -140,12 +138,15 @@ export default async function ArticlePage({ params }: PageParams) {
     image: post.ogImage || `${SITE_URL}/og-default.png`,
     keywords: post.tags.map((t) => t.tag.name).join(", "),
   };
+  // JSON.stringify does not escape HTML script end tags. Escaping "<" keeps
+  // author-controlled fields inside the JSON-LD data block.
+  const serializedJsonLd = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
 
   return (
     <div className="tsoc-shell tsoc-shell--article" data-category={post.category}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializedJsonLd }}
       />
 
       <ReadingProgress />

@@ -29,7 +29,14 @@ export default async function AdminPostsPage() {
 
   async function deletePost(formData: FormData) {
     "use server";
-    const id = formData.get("id") as string;
+    const actionSession = await auth();
+    if (!actionSession) throw new Error("Unauthorized");
+
+    const id = formData.get("id");
+    if (typeof id !== "string" || id.length === 0) {
+      throw new Error("Invalid post id");
+    }
+
     await prisma.post.delete({ where: { id } });
     revalidatePath("/admin/posts");
     revalidatePath("/admin");

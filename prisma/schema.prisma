@@ -49,7 +49,7 @@ model PageView {
   referrer  String?
   userAgent String?
   viewedAt  DateTime @default(now())
-  post      Post?    @relation(fields: [slug], references: [slug])
+  post      Post?    @relation(fields: [slug], references: [slug], onDelete: Cascade)
 }
 
 enum PostStatus {

@@ -51,4 +51,3 @@ const siteConfig = {
 };
 
 export default siteConfig;
-export type SiteConfig = typeof siteConfig;

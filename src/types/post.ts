@@ -1,5 +1,3 @@
-export type { Post, Tag, PostStatus } from "@/generated/prisma/client";
-
 export interface PostWithTags {
   id: string;
   title: string;

@@ -7,6 +7,41 @@ export const metadata = { title: "Settings", robots: { index: false } };
 // Always fetch fresh — no caching for a config page
 export const dynamic = "force-dynamic";
 
+function StatusDot({ ok }: { ok: boolean }) {
+  return (
+    <span
+      className="inline-block w-2 h-2 rounded-full mr-2"
+      style={{ backgroundColor: ok ? "#7EC49A" : "#C49090" }}
+    />
+  );
+}
+
+function Row({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div
+      className="flex flex-col sm:flex-row sm:items-start gap-1 py-3 border-b"
+      style={{ borderColor: "var(--color-border)" }}
+    >
+      <span
+        className="font-mono text-xs uppercase tracking-widest w-48 flex-shrink-0"
+        style={{ color: "var(--color-muted)" }}
+      >
+        {label}
+      </span>
+      <div className="flex-1">
+        <span className="font-mono text-sm" style={{ color: "var(--color-text)" }}>
+          {value || <em style={{ color: "var(--color-muted)" }}>not set</em>}
+        </span>
+        {note && (
+          <p className="font-mono text-xs mt-0.5" style={{ color: "var(--color-muted)" }}>
+            {note}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default async function SettingsPage() {
   const session = await auth();
   if (!session) redirect("/login");
@@ -17,33 +52,6 @@ export default async function SettingsPage() {
   ]);
 
   const cfg = siteConfig;
-
-  function StatusDot({ ok }: { ok: boolean }) {
-    return (
-      <span
-        className="inline-block w-2 h-2 rounded-full mr-2"
-        style={{ backgroundColor: ok ? "#7EC49A" : "#C49090" }}
-      />
-    );
-  }
-
-  function Row({ label, value, note }: { label: string; value: string; note?: string }) {
-    return (
-      <div className="flex flex-col sm:flex-row sm:items-start gap-1 py-3 border-b" style={{ borderColor: "var(--color-border)" }}>
-        <span className="font-mono text-xs uppercase tracking-widest w-48 flex-shrink-0" style={{ color: "var(--color-muted)" }}>
-          {label}
-        </span>
-        <div className="flex-1">
-          <span className="font-mono text-sm" style={{ color: "var(--color-text)" }}>
-            {value || <em style={{ color: "var(--color-muted)" }}>not set</em>}
-          </span>
-          {note && (
-            <p className="font-mono text-xs mt-0.5" style={{ color: "var(--color-muted)" }}>{note}</p>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-3xl">

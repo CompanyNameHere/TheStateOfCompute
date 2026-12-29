@@ -32,8 +32,10 @@ src/
     api/
       ai-suggest/       POST — Ollama tag/SEO generation
       posts/            PATCH — save post
-      pageview/         POST — record page view
+      pageview/         POST — record page view (rate limited, slug-validated)
       upload/           POST — image upload
+      cron/publish/     GET  — publish due SCHEDULED posts (Bearer CRON_SECRET)
+      health/           GET  — container/PM2 healthcheck, hits the DB
   components/
     ui/
       PaperCard.tsx       Stacked-paper card, folded corner, placeholder, cover
@@ -53,16 +55,27 @@ src/
       Footer.tsx          Public footer strip
       AdminSidebar.tsx    Admin nav (Dashboard, Posts, Analytics, Settings)
   lib/
-    categories.ts         Category definitions with light/dark color tokens
+    categories.ts         Category names used by public filters and the editor
     format.ts             formatDate + readingTime for the public blog
     ollama.ts             Ollama helper (generateAiSuggestions, isOllamaReachable)
     goatcounter.ts        GoatCounter API helper (gcFetch)
     analytics.ts          DB-based page view aggregation
-    prisma.ts             Prisma client singleton
+    prisma.ts             Prisma client singleton + SQLite pragmas (WAL, FKs)
     slug.ts               Slug generation
+    env.ts                Production env validation — aborts boot if unsafe
+    rate-limit.ts         In-memory fixed-window limiter + client IP helper
   auth.ts                 NextAuth config (Google OAuth + email whitelist)
+  proxy.ts                Next 16 middleware — gates /admin/*
+  instrumentation.ts      Startup hook: env check + SQLite pragmas
 docs/
   ai-ollama.md           Full guide to the Ollama AI feature
+  deployment.md          Proxmox/Docker/PM2 deployment + security posture
+deploy/
+  proxmox-create-lxc.sh  Creates the LXC (run on the Proxmox host)
+  provision.sh           Provisions the container (Docker or Node+PM2)
+  deploy.sh              Deploy/redeploy with DB backup + health gate
+Dockerfile               Multi-stage: deps → builder → migrator / runner
+docker-compose.yml       migrate (one-shot) → web → cron
 prisma/
   schema.prisma           DB schema (Post, PageView, Tag)
 ```
@@ -105,7 +118,10 @@ The old `--color-bg` / `--color-surface` / `--color-border` / `--color-text` / `
 - **Inline styles over Tailwind for colors** — all color values come from CSS variables, not Tailwind color utilities. This ensures dark mode works without `dark:` class variants.
 - **Server components by default** — only add `"use client"` when state, effects, or browser APIs are needed.
 - **Prisma 7** — uses adapter pattern, TS-only client, no `@prisma/client` direct import. See memory for quirks.
-- **Auth** — `auth()` from `@/auth` in server components; `useSession()` in client components. Admin routes check session at the top of every page.
+- **Auth** — `auth()` from `@/auth` in server components; `useSession()` in client components. Admin routes check session at the top of every page. `src/proxy.ts` gates `/admin/*` as well, but that is defence in depth — **never drop the per-page `auth()` check.** (NextAuth's proxy wrapper blocks nothing unless the `authorized` callback exists.)
+- **Every mutating API route calls `auth()` first.** Unauthenticated `GET`s must exclude non-`PUBLISHED` posts — post ids are not access control.
+- **Secrets are compared in constant time** (`safeEqual` in `src/auth.ts`, `timingSafeEqual` in the cron route) and routes fail closed when a secret is unset.
+- **New env vars that must exist in production go in `src/lib/env.ts`** so the server refuses to boot without them, rather than failing at first request.
 - **No test suite** — verify UI changes with the preview server.
 
 ---
@@ -137,7 +153,7 @@ The old `--color-bg` / `--color-surface` / `--color-border` / `--color-text` / `
 - See `docs/ai-ollama.md` for GPU/VRAM guidance
 
 **Add a new category:**
-- Edit `src/lib/categories.ts` — add light + dark color tokens
+- Edit `src/lib/categories.ts` — add the category name
 - Add CSS variable block in `src/app/globals.css` matching the existing pattern
 
 **Modify the post schema:**

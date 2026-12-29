@@ -15,13 +15,11 @@ export function PostEditorPage({ postId, initialContent, initialMeta }: PostEdit
   const scrollRef = useRef<HTMLDivElement>(null);
   const [meta, setMeta] = useState<PostMeta>(initialMeta);
   const [content, setContent] = useState(initialContent);
-  const [contentHtml, setContentHtml] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleContentChange = useCallback((json: string, html: string) => {
+  const handleContentChange = useCallback((json: string) => {
     setContent(json);
-    setContentHtml(html);
   }, []);
 
   // Ensure the editor is visible on load, not the meta fields
@@ -29,11 +27,35 @@ export function PostEditorPage({ postId, initialContent, initialMeta }: PostEdit
     scrollRef.current?.scrollTo(0, 0);
   }, []);
 
+  // The server passes an absolute ISO timestamp. Convert it after hydration so
+  // datetime-local displays the author's local wall-clock time.
+  useEffect(() => {
+    if (!initialMeta.scheduledAt) return;
+    const date = new Date(initialMeta.scheduledAt);
+    if (Number.isNaN(date.getTime())) return;
+
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    setMeta((current) => ({
+      ...current,
+      scheduledAt: localDate.toISOString().slice(0, 16),
+    }));
+  }, [initialMeta.scheduledAt]);
+
   async function handleSave() {
     setSaving(true);
     setError(null);
 
     try {
+      let scheduledAt: string | null = null;
+      if (meta.status === "SCHEDULED") {
+        const localDate = new Date(meta.scheduledAt);
+        if (!meta.scheduledAt || Number.isNaN(localDate.getTime())) {
+          setError("Choose a valid publication date and time");
+          return;
+        }
+        scheduledAt = localDate.toISOString();
+      }
+
       const res = await fetch(`/api/posts/${postId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -42,9 +64,8 @@ export function PostEditorPage({ postId, initialContent, initialMeta }: PostEdit
           slug: meta.slug,
           excerpt: meta.excerpt || null,
           content,
-          contentHtml,
           status: meta.status,
-          scheduledAt: meta.status === "SCHEDULED" && meta.scheduledAt ? meta.scheduledAt : null,
+          scheduledAt,
           category: meta.category,
           tags: meta.tags,
           metaTitle: meta.metaTitle || null,

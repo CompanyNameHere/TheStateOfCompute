@@ -8,11 +8,21 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Params) {
   const { id } = await params;
+  const session = await auth();
+
   const post = await prisma.post.findUnique({
     where: { id },
     include: { tags: { include: { tag: true } } },
   });
   if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Unauthenticated callers see published posts only. Post ids are cuids, but
+  // "hard to guess" is not an access control — drafts and scheduled posts
+  // (embargoed content) must not be readable by URL.
+  if (!session && post.status !== "PUBLISHED") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   return NextResponse.json(post);
 }
 
@@ -25,6 +35,27 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const post = await prisma.post.findUnique({ where: { id } });
   if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  let scheduledAt = post.scheduledAt;
+  if (body.scheduledAt !== undefined) {
+    if (body.scheduledAt === null || body.scheduledAt === "") {
+      scheduledAt = null;
+    } else if (typeof body.scheduledAt === "string") {
+      const parsed = new Date(body.scheduledAt);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json({ error: "Invalid scheduled date" }, { status: 400 });
+      }
+      scheduledAt = parsed;
+    } else {
+      return NextResponse.json({ error: "Invalid scheduled date" }, { status: 400 });
+    }
+  }
+  if (body.status === "SCHEDULED" && !scheduledAt) {
+    return NextResponse.json(
+      { error: "Scheduled posts require a publication date" },
+      { status: 400 }
+    );
+  }
 
   // Handle slug uniqueness
   let slug = body.slug ?? post.slug;
@@ -43,9 +74,19 @@ export async function PATCH(request: Request, { params }: Params) {
   // Handle tags
   let tagsOperation = {};
   if (body.tags !== undefined) {
-    const tagNames: string[] = Array.isArray(body.tags)
+    const rawTagNames: unknown[] = Array.isArray(body.tags)
       ? body.tags
-      : body.tags.split(",").map((t: string) => t.trim()).filter(Boolean);
+      : typeof body.tags === "string"
+        ? body.tags.split(",")
+        : [];
+    const tagNames = [
+      ...new Set(
+        rawTagNames
+          .filter((name): name is string => typeof name === "string")
+          .map((name) => name.trim())
+          .filter(Boolean)
+      ),
+    ];
 
     // Upsert all tags, then reconnect
     const tagRecords = await Promise.all(
@@ -77,7 +118,7 @@ export async function PATCH(request: Request, { params }: Params) {
       content: body.content ?? post.content,
       contentHtml,
       status: body.status ?? post.status,
-      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : post.scheduledAt,
+      scheduledAt,
       publishedAt,
       category: body.category ?? post.category,
       metaTitle: body.metaTitle ?? post.metaTitle,
@@ -89,13 +130,4 @@ export async function PATCH(request: Request, { params }: Params) {
   });
 
   return NextResponse.json(updated);
-}
-
-export async function DELETE(_req: Request, { params }: Params) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { id } = await params;
-  await prisma.post.delete({ where: { id } });
-  return NextResponse.json({ success: true });
 }

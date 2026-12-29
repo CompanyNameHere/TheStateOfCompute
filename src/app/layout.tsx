@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Source_Serif_4, JetBrains_Mono } from "next/font/google";
+import { GoatCounterTracker } from "@/components/analytics/GoatCounterTracker";
+import { getGoatCounterSite } from "@/lib/goatcounter";
 import "./globals.css";
 
 const serif = Source_Serif_4({
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
   },
 };
 
-const gcSite = process.env.GOATCOUNTER_SITE;
+const gcSite = getGoatCounterSite();
 
 export default function RootLayout({
   children,
@@ -55,14 +57,7 @@ export default function RootLayout({
       </head>
       <body>
         {children}
-        {gcSite && (
-          <Script
-            id="goatcounter"
-            data-goatcounter={`https://${gcSite}.goatcounter.com/count`}
-            strategy="afterInteractive"
-            src="//gc.zgo.at/count.js"
-          />
-        )}
+        {gcSite && <GoatCounterTracker site={gcSite} />}
       </body>
     </html>
   );

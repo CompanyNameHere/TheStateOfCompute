@@ -1,0 +1,135 @@
+# The State of Compute — production stack.
+#
+#   cp .env.example .env      # then fill it in
+#   docker compose up -d --build
+#
+# TLS and the public hostname are handled by nginx on the host (see
+# nginx.conf), which proxies to 127.0.0.1:3000. The app port is deliberately
+# published on loopback only — the container must never be reachable directly,
+# because it trusts the X-Forwarded-For header that nginx sets.
+
+services:
+  # One-shot: applies prisma/migrations to the SQLite file, then exits.
+  # The app waits for this to finish successfully before it starts.
+  migrate:
+    build:
+      context: .
+      target: migrator
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://thestateofcompute.com}
+    environment:
+      DATABASE_URL: "file:/data/prod.db"
+    volumes:
+      - ./data/db:/data
+      - ./data/uploads:/uploads
+    # Runs as root so it can take ownership of freshly created mount points,
+    # then hands both directories to uid 1001 for the app. See the Dockerfile.
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      target: runner
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://thestateofcompute.com}
+        # Baked in at build time — see the Dockerfile. Optional; empty disables
+        # the tracker.
+        GOATCOUNTER_SITE: ${GOATCOUNTER_SITE:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      # Fixed by the image layout; overriding these breaks the volume mounts.
+      DATABASE_URL: "file:/data/prod.db"
+      UPLOAD_DIR: "/app/public/uploads"
+      NODE_ENV: "production"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data/db:/data
+      - ./data/uploads:/app/public/uploads
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    security_opt:
+      - no-new-privileges:true
+
+  # Cloudflare Tunnel — terminates the public hostnames and dials out to the
+  # edge.
+  #
+  # network_mode: host is load-bearing, not laziness. Behind docker's bridge
+  # NAT this tunnel drops all four edge connections every 60–110s ("connection
+  # with edge closed"), which surfaces publicly as intermittent 502s. It does
+  # this on both quic and http2, while the app origin stays perfectly healthy —
+  # so it is the NAT path to Cloudflare that breaks, not the app and not the
+  # LAN. Measured: 0 drops on host networking vs ~10 per 3 min on the bridge.
+  #
+  # Consequence of host networking: it reaches the app at 127.0.0.1:3000 (the
+  # port `web` publishes on loopback) rather than at web:3000, and it cannot
+  # use depends_on to wait for health — it just retries until the app is up.
+  #
+  # Credentials + ingress live on the host at /etc/cloudflared:
+  #   config.yml, stateofcompute.json  (mounted read-only)
+  # stateofcompute.json must be readable by uid 65532 — the image runs
+  # unprivileged and cannot read a root-owned 0600 file.
+  cloudflared:
+    # Pinned rather than :latest so a bad upstream release can't silently break
+    # production. 2026.6.1 is the build CT 105 has run for 44 days.
+    #
+    # Historical note: this tunnel appeared to be version- and transport-broken
+    # for a long debugging session (constant "connection with edge closed",
+    # public 502s / error 1033). None of that was cloudflared's fault — CT 108
+    # had an IP conflict with a DHCP client on 192.168.1.95, so roughly half its
+    # packets went to the wrong host. Moving the container to .40 fixed it.
+    # If this ever recurs, check `ping -c 20 <gateway>` from inside the guest
+    # and compare the ARP entry's MAC against the guest's real one BEFORE
+    # touching cloudflared's config.
+    image: cloudflare/cloudflared:2026.6.1
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - /etc/cloudflared:/etc/cloudflared:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
+
+  # Publishes posts whose scheduledAt has passed. Replaces the host crontab
+  # entry; it just curls the app once a minute.
+  cron:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      web:
+        condition: service_healthy
+    env_file:
+      - .env
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          curl -fsS -m 30 -H "Authorization: Bearer $${CRON_SECRET}" \
+            http://web:3000/api/cron/publish > /dev/null \
+            || echo "[cron] publish check failed"
+          sleep 60
+        done
+    security_opt:
+      - no-new-privileges:true

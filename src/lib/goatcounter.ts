@@ -34,8 +34,22 @@ export interface GcBrowsersResponse {
   total_unique: number;
 }
 
+/** Accept either a GoatCounter site code or its full *.goatcounter.com host. */
+export function getGoatCounterSite(): string {
+  let site = (process.env.GOATCOUNTER_SITE ?? "").trim();
+  if (/^https?:\/\//i.test(site)) {
+    try {
+      site = new URL(site).hostname;
+    } catch {
+      // Keep the raw value so the resulting request fails closed below.
+    }
+  }
+  site = site.split("/")[0];
+  return site.replace(/\.goatcounter\.com$/i, "");
+}
+
 export async function gcFetch<T>(path: string): Promise<T | null> {
-  const site = process.env.GOATCOUNTER_SITE;
+  const site = getGoatCounterSite();
   const token = process.env.GOATCOUNTER_API_TOKEN;
   if (!site || !token) return null;
   try {

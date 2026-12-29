@@ -21,7 +21,7 @@ lowlight.register("bash", bash);
 
 interface PostEditorProps {
   initialContent: string;
-  onContentChange: (json: string, html: string) => void;
+  onContentChange: (json: string) => void;
 }
 
 export function PostEditor({ initialContent, onContentChange }: PostEditorProps) {
@@ -39,10 +39,7 @@ export function PostEditor({ initialContent, onContentChange }: PostEditorProps)
       ? (() => { try { return JSON.parse(initialContent); } catch { return ""; } })()
       : "",
     onUpdate: ({ editor }) => {
-      onContentChange(
-        JSON.stringify(editor.getJSON()),
-        editor.getHTML()
-      );
+      onContentChange(JSON.stringify(editor.getJSON()));
     },
     editorProps: {
       attributes: { class: "tiptap-editor" },

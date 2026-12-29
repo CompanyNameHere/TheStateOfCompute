@@ -5,6 +5,10 @@ import { PostList } from "@/components/blog/PostList";
 import { readingTime } from "@/lib/format";
 import type { PostListItem } from "@/types/post";
 
+// Posts are managed at runtime through the CMS. Never bake the post list into
+// the build (Docker builds against an intentionally empty temporary database).
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const rows = await prisma.post.findMany({
     where: { status: "PUBLISHED" },

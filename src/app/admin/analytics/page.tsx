@@ -21,7 +21,9 @@ export default async function AnalyticsPage({
   const { period = "14" } = await searchParams;
   const days = period === "30" ? 30 : 14;
 
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now);
+  thirtyDaysAgo.setUTCDate(now.getUTCDate() - 30);
 
   const [topPosts, totalViews, dailyViews, topReferrers] = await Promise.all([
     prisma.pageView.groupBy({
@@ -56,7 +58,7 @@ export default async function AnalyticsPage({
   const gcEnabled = !!(gcSite && gcToken);
 
   const gcStart = thirtyDaysAgo.toISOString().slice(0, 10);
-  const gcEnd = new Date().toISOString().slice(0, 10);
+  const gcEnd = now.toISOString().slice(0, 10);
 
   const [gcHitsData, gcRefsData, gcBrowsersData] = gcEnabled
     ? await Promise.all([

@@ -34,9 +34,9 @@ export default async function EditPostPage({ params }: PageParams) {
     category: post.category,
     tags: post.tags.map((t) => t.tag.name).join(", "),
     status: post.status as "DRAFT" | "PUBLISHED" | "SCHEDULED",
-    scheduledAt: post.scheduledAt
-      ? new Date(post.scheduledAt).toISOString().slice(0, 16)
-      : "",
+    // Kept absolute here; PostEditorPage converts it to the browser's timezone
+    // after hydration for the datetime-local control.
+    scheduledAt: post.scheduledAt?.toISOString() ?? "",
     metaTitle: post.metaTitle || "",
     metaDescription: post.metaDescription || "",
     ogImage: post.ogImage || "",
